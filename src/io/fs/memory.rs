@@ -469,11 +469,13 @@ impl FileSystem for MemoryFileSystem {
             let mut file = zip_archive
                 .by_index(i)
                 .with_context(|| format!("get file index {i}"))?;
+            let name_result = file.name();
+            let display_name = name_result.as_deref().unwrap_or("<invalid UTF-8>");
 
             if file.is_symlink() {
                 log::warn!(
                     "Skipping symlink {} in zip archive as it is not supported",
-                    file.name(),
+                    display_name,
                 );
                 continue;
             }
@@ -481,7 +483,7 @@ impl FileSystem for MemoryFileSystem {
             let Some(name) = file.enclosed_name() else {
                 log::warn!(
                     "Skipping file {} in zip archive as it is not a valid path",
-                    file.name(),
+                    display_name,
                 );
                 continue;
             };
