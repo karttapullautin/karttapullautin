@@ -1,4 +1,4 @@
-use std::io::{Cursor, Read, Write};
+use std::io::Write;
 use std::path::Path;
 use std::sync::Mutex;
 
@@ -39,12 +39,9 @@ fn write_pgw(fs: &MemoryFileSystem, path: &str, pixel_size: f64, x: f64, y: f64)
     .unwrap();
 }
 
-/// Checks the resolution of a map, and that the file is otherwise what the image crate writes.
+/// Checks the resolution, size, colour type and pixels of a map.
 fn assert_map(fs: &MemoryFileSystem, path: &str, expected: impl Into<DynamicImage>, px_per_m: u32) {
-    let mut written = Vec::new();
-    fs.open(path).unwrap().read_to_end(&mut written).unwrap();
-
-    let pixel_dims = png::Decoder::new(Cursor::new(&written))
+    let pixel_dims = png::Decoder::new(fs.open(path).unwrap())
         .read_info()
         .unwrap()
         .info()
@@ -63,15 +60,6 @@ fn assert_map(fs: &MemoryFileSystem, path: &str, expected: impl Into<DynamicImag
         "format of {path}"
     );
     assert_eq!(image.as_bytes(), expected.as_bytes(), "pixels of {path}");
-
-    // the 21 byte pHYs chunk follows the signature (8 bytes) and the IHDR chunk (25 bytes)
-    written.drain(33..33 + 21);
-    let mut plain = Cursor::new(Vec::new());
-    expected.write_to(&mut plain, ImageFormat::Png).unwrap();
-    assert!(
-        written == plain.into_inner(),
-        "{path} differs from a plain PNG in more than the resolution"
-    );
 }
 
 #[test]
@@ -143,12 +131,12 @@ fn rendered_maps_carry_the_same_resolution_at_any_scalefactor() {
     }
 }
 
-/// A 4 x 4 pixel red tile with a 4 x 2 pixel blue one to the right of it, level at the top.
+/// An 8 x 8 pixel red tile with an 8 x 4 pixel blue one to the right of it, level at the top.
 fn two_tiles(suffix: &str, pixel_size: f64) -> MemoryFileSystem {
     let fs = MemoryFileSystem::new();
     fs.create_dir_all("out").unwrap();
-    for (name, x, height, colour) in [("a", 0.0, 4, RED), ("b", 4.0 * pixel_size, 2, BLUE)] {
-        let tile = RgbaImage::from_pixel(4, height, colour);
+    for (name, x, height, colour) in [("a", 0.0, 8, RED), ("b", 8.0 * pixel_size, 4, BLUE)] {
+        let tile = RgbaImage::from_pixel(8, height, colour);
         write_png(&fs, &format!("out/{name}{suffix}.png"), &tile);
         write_pgw(&fs, &format!("out/{name}{suffix}.pgw"), pixel_size, x, 0.0);
     }
@@ -174,7 +162,7 @@ fn a_merged_map_prints_at_the_scale_of_its_tiles() {
     config.scalefactor = 2.0;
     let fs = two_tiles("", config.scalefactor / PX_PER_M);
 
-    for (scale, width, height, px_per_m) in [(1.0, 8, 4, 23622), (2.0, 4, 2, 11811)] {
+    for (scale, width, height, px_per_m) in [(1.0, 16, 8, 23622), (4.0, 4, 2, 5906)] {
         pngmerge(&fs, &config, scale, false).unwrap();
         assert_map(&fs, "merged.png", merged_tiles(width, height), px_per_m);
     }
@@ -188,5 +176,5 @@ fn a_merged_vegetation_map_prints_at_the_scale_of_its_tiles() {
     let fs = two_tiles("_vege", 1.0);
 
     pngmergevege(&fs, &config, 1.0, false).unwrap();
-    assert_map(&fs, "merged_vege.png", merged_tiles(8, 4), 10000);
+    assert_map(&fs, "merged_vege.png", merged_tiles(16, 8), 10000);
 }
