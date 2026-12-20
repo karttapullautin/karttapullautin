@@ -287,8 +287,9 @@ pub fn bindxfmerge(fs: &impl FileSystem, config: &Config) -> anyhow::Result<()> 
 
             geometries.extend(geometry.iter().cloned());
 
-            // for the contours, we filter out the intermediate contours for the all_geometries
-            if *suffix == "contours" {
+            // for the contours, we filter out the intermediate contours for the all_geometries,
+            // unless merge_dxf_full is set
+            if *suffix == "contours" && !config.merge_dxf_full {
                 for geo in geometry {
                     let filtered_geo: Geometry = match geo {
                         Geometry::Points(points) => {
