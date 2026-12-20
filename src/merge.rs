@@ -1114,6 +1114,13 @@ pub fn smoothjoin(
 mod tests {
     use super::Classification;
     use super::decorate_depression;
+    use super::pngmergevege;
+    use crate::config::Config;
+    use crate::io::fs::FileSystem;
+    use crate::io::fs::memory::MemoryFileSystem;
+    use crate::palette::{TRANSPARENT_WHITE_RGBA, UNDERGROWTH_RGBA, WHITE_RGB};
+    use image::{RgbImage, RgbaImage};
+    use std::io::Write;
     // A closed ring approximating a circle of the given ground radius, in metres.
     fn ring(radius: f64) -> (Vec<f64>, Vec<f64>) {
         let (mut x, mut y) = (Vec::new(), Vec::new());
@@ -1209,5 +1216,78 @@ mod tests {
         // The crescent is 10 m wide, so a 6 m tick placed well has room to spare; the
         // failure this guards is a tick laid along or across the ring itself.
         assert!(super::distance_to_ring(&x, &y, tick[1].x, tick[1].y) > 0.5);
+    }
+
+    /// Writes a world file with 1 m pixels and the given top-left corner, as the batch mode does.
+    fn write_world_file(fs: &MemoryFileSystem, path: &str, x: f64, y: f64) {
+        let world_file = format!("1.0\r\n0.0\r\n0.0\r\n-1.0\r\n{x}\r\n{y}\r\n");
+        fs.create(path)
+            .unwrap()
+            .write_all(world_file.as_bytes())
+            .unwrap();
+    }
+
+    #[test]
+    fn undergrowth_is_merged_over_the_vegetation() {
+        // Each tile overlaps its neighbours, and the folder lists its files in an order of its
+        // own: whatever that order, every undergrowth tile must end up over every vegetation tile.
+        const TILES: u32 = 16;
+        const SIZE: u32 = 24;
+        const STEP: u32 = 8;
+        let fs = MemoryFileSystem::new();
+        let mut config = Config::load_or_create_default().unwrap();
+        config.batchoutfolder = "merge-test".to_string();
+        fs.create_dir_all(&config.batchoutfolder).unwrap();
+        let vege = RgbImage::from_pixel(SIZE, SIZE, WHITE_RGB);
+        let undergrowth = RgbaImage::from_fn(SIZE, SIZE, |x, y| {
+            if (x + y).is_multiple_of(4) {
+                UNDERGROWTH_RGBA
+            } else {
+                TRANSPARENT_WHITE_RGBA
+            }
+        });
+        for i in 0..TILES {
+            let tile = format!("{}/tile_{i}", config.batchoutfolder);
+            let x = 1000.0 + f64::from(i * STEP);
+            let y = 2000.0 - f64::from(i * STEP);
+            vege.write_to(
+                &mut fs.create(format!("{tile}_vege.png")).unwrap(),
+                image::ImageFormat::Png,
+            )
+            .unwrap();
+            write_world_file(&fs, &format!("{tile}_vege.pgw"), x, y);
+            undergrowth
+                .write_to(
+                    &mut fs.create(format!("{tile}_undergrowth.png")).unwrap(),
+                    image::ImageFormat::Png,
+                )
+                .unwrap();
+            write_world_file(&fs, &format!("{tile}_undergrowth.pgw"), x, y);
+        }
+
+        pngmergevege(&fs, &config, 1.0, true).unwrap();
+
+        let merged = fs
+            .read_image_png("merged_vege_undergrowth.png")
+            .unwrap()
+            .to_rgba8();
+        for i in 0..TILES {
+            let offset = i * STEP;
+            for (x, y, pixel) in undergrowth.enumerate_pixels() {
+                let merged_pixel = merged.get_pixel(offset + x, offset + y);
+                assert_eq!(
+                    merged_pixel.0[3],
+                    255,
+                    "tile {i}: no vegetation at ({x}, {y})"
+                );
+                if pixel.0[3] != 0 {
+                    assert_eq!(
+                        merged_pixel,
+                        pixel,
+                        "tile {i}: undergrowth hidden at ({x}, {y})"
+                    );
+                }
+            }
+        }
     }
 }
