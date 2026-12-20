@@ -471,8 +471,9 @@ mod test {
 
     #[test]
     fn should_load_config_template_successfully() {
-        Config::from_file(Path::new("pullauta.default.ini"))
+        let config = Config::from_file(Path::new("pullauta.default.ini"))
             .expect("Could not load and parse the default config template");
+        assert!(!config.merge_dxf_full);
     }
 
     #[test]
