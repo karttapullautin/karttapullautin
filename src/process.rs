@@ -606,6 +606,20 @@ pub fn process_tile(
     Ok(())
 }
 
+/// Crops a rendered map in place: the result is `size` pixels, with the map's top left corner at
+/// `offset`.
+pub fn crop_map(fs: &impl FileSystem, filename: &str, size: (u32, u32), offset: (i64, i64)) {
+    let orig_img = fs.read_image_png(filename).expect("Opening image failed");
+    let mut img = RgbImage::from_pixel(size.0, size.1, WHITE_RGB);
+    image::imageops::overlay(&mut img, &orig_img.to_rgb8(), offset.0, offset.1);
+
+    img.write_to(
+        &mut fs.create(filename).expect("could not save output png"),
+        image::ImageFormat::Png,
+    )
+    .expect("could not save output png");
+}
+
 pub fn batch_process(
     conf: &Config,
     fs: &impl FileSystem,
@@ -741,51 +755,16 @@ pub fn batch_process(
             )
             .expect("Could not copy file");
 
-            let orig_img = fs
-                .read_image_png(format!("pullautus{thread}.png"))
-                .expect("Opening image failed");
-            let mut img = RgbImage::from_pixel(
+            let size = (
                 ((maxx - minx) * PX_PER_M / scalefactor + CROP_CANVAS_MARGIN_PX) as u32,
                 ((maxy - miny) * PX_PER_M / scalefactor + CROP_CANVAS_MARGIN_PX) as u32,
-                WHITE_RGB,
             );
-            image::imageops::overlay(
-                &mut img,
-                &orig_img.to_rgb8(),
+            let offset = (
                 (-dx * PX_PER_M / scalefactor) as i64,
                 (-dy * PX_PER_M / scalefactor) as i64,
             );
-
-            img.write_to(
-                &mut fs
-                    .create(format!("pullautus{thread}.png"))
-                    .expect("could not save output png"),
-                image::ImageFormat::Png,
-            )
-            .expect("could not save output png");
-
-            let orig_img = fs
-                .read_image_png(format!("pullautus_depr{thread}.png"))
-                .expect("Opening image failed");
-            let mut img = RgbImage::from_pixel(
-                ((maxx - minx) * PX_PER_M / scalefactor + CROP_CANVAS_MARGIN_PX) as u32,
-                ((maxy - miny) * PX_PER_M / scalefactor + CROP_CANVAS_MARGIN_PX) as u32,
-                WHITE_RGB,
-            );
-            image::imageops::overlay(
-                &mut img,
-                &orig_img.to_rgb8(),
-                (-dx * PX_PER_M / scalefactor) as i64,
-                (-dy * PX_PER_M / scalefactor) as i64,
-            );
-
-            img.write_to(
-                &mut fs
-                    .create(format!("pullautus_depr{thread}.png"))
-                    .expect("could not save output png"),
-                image::ImageFormat::Png,
-            )
-            .expect("could not save output png");
+            crop_map(fs, &format!("pullautus{thread}.png"), size, offset);
+            crop_map(fs, &format!("pullautus_depr{thread}.png"), size, offset);
 
             fs.copy(format!("pullautus{thread}.png"), outfile)
                 .expect("Could not copy file to output folder");
