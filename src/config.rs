@@ -15,7 +15,7 @@ pub struct Config {
     /// Whether to output the result as DXF.
     pub output_dxf: bool,
 
-    /// Whether `dxfmerge` keeps the intermediate contours in `merged.dxf`.
+    /// Whether to keep the intermediate contours in `merged.dxf` too.
     pub merge_dxf_full: bool,
 
     // only one can be set at a time
