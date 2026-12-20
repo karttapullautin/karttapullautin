@@ -116,7 +116,7 @@ vegetation backround images (if saved, there is parameter for saving there)
 
     ./pullauta pngmergevege
 
-and vegetation background images with the undergrowth drawn on top
+and vegetation background images with the undergrowth drawn on top (if saved, there is parameter for saving there)
 
     ./pullauta pngmergevegeundergrowth
 
