@@ -128,6 +128,8 @@ You can also merge dxf files (if saved, there is parameter for saving there)
 
     ./pullauta dxfmerge
 
+By default `merged.dxf` leaves out the intermediate contours, which are only in `merged_contours.dxf`. Set `merge_dxf_full=1` in `pullauta.ini` to keep them in `merged.dxf` too.
+
 ### Note:
 
 Some commands from the original perl karttapullatin that are either obsolete or not necessary for the map generation are not supported by this new rust version:  
