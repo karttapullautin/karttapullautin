@@ -116,6 +116,10 @@ vegetation backround images (if saved, there is parameter for saving there)
 
     ./pullauta pngmergevege
 
+and vegetation background images with the undergrowth drawn on top
+
+    ./pullauta pngmergevegeundergrowth
+
 
 The last paramameter (number) is scale factor. 2 reduces size to 50%, 4 to 25%, 20 to 5% and so on. Command writes out jpg and png versions. 
 Note, you easily run out of memory if you try merging together too large area with too high resolution.
