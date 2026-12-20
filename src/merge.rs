@@ -1302,6 +1302,14 @@ mod tests {
                 }
             }
         }
+
+        pngmergevege(&fs, &config, 1.0, false).unwrap();
+
+        let merged_vege = fs.read_image_png("merged_vege.png").unwrap().to_rgba8();
+        assert!(
+            merged_vege.pixels().all(|p| *p != UNDERGROWTH_RGBA),
+            "merged_vege.png holds undergrowth"
+        );
     }
 
     /// Every ordering of `items`.
