@@ -1289,14 +1289,12 @@ mod tests {
             for (x, y, pixel) in undergrowth.enumerate_pixels() {
                 let merged_pixel = merged.get_pixel(offset + x, offset + y);
                 assert_eq!(
-                    merged_pixel.0[3],
-                    255,
+                    merged_pixel.0[3], 255,
                     "tile {i}: no vegetation at ({x}, {y})"
                 );
                 if pixel.0[3] != 0 {
                     assert_eq!(
-                        merged_pixel,
-                        pixel,
+                        merged_pixel, pixel,
                         "tile {i}: undergrowth hidden at ({x}, {y})"
                     );
                 }
