@@ -18,7 +18,7 @@ use crate::blocks;
 use crate::cliffs;
 use crate::config::Config;
 use crate::constants::{
-    CROP_CANVAS_MARGIN_PX, GRID_PIXEL_SIZE_M, LAZ_BUFFER_MEMORY_BYTES, PX_PER_M,
+    CROP_CANVAS_MARGIN_PX, GRID_PIXEL_SIZE_M, LAZ_BUFFER_MEMORY_BYTES, PRINT_PX_PER_M, PX_PER_M,
     TILE_EXTRACTION_PADDING_M,
 };
 use crate::contours;
@@ -613,11 +613,8 @@ pub fn crop_map(fs: &impl FileSystem, filename: &str, size: (u32, u32), offset: 
     let mut img = RgbImage::from_pixel(size.0, size.1, WHITE_RGB);
     image::imageops::overlay(&mut img, &orig_img.to_rgb8(), offset.0, offset.1);
 
-    img.write_to(
-        &mut fs.create(filename).expect("could not save output png"),
-        image::ImageFormat::Png,
-    )
-    .expect("could not save output png");
+    fs.write_map_png(filename, &img.into(), PRINT_PX_PER_M)
+        .expect("could not save output png");
 }
 
 pub fn batch_process(

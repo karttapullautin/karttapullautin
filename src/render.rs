@@ -1,5 +1,5 @@
 use crate::config::Config;
-use crate::constants::{INTERMEDIATE_CONTOUR_WIDTH, PX_PER_M};
+use crate::constants::{INTERMEDIATE_CONTOUR_WIDTH, PRINT_PX_PER_M, PX_PER_M};
 use crate::geometry::BinaryDxf;
 use crate::geometry::Classification;
 use crate::geometry::Geometry;
@@ -339,13 +339,8 @@ fn render_one(
         format!("pullautus_depr{thread}")
     };
 
-    img.write_to(
-        &mut fs
-            .create(format!("{filename}.png"))
-            .expect("could not save output png"),
-        image::ImageFormat::Png,
-    )
-    .expect("could not write image");
+    fs.write_map_png(format!("{filename}.png"), &img.into(), PRINT_PX_PER_M)
+        .expect("could not write image");
 
     let file_in = tmpfolder.join("vegetation.pgw");
     let mut pgw_file_out = fs

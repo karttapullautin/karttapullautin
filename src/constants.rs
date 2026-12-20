@@ -14,6 +14,13 @@ pub const TILE_EXTRACTION_PADDING_M: f64 = 127.0;
 /// Render pixels per ground metre at 600 dpi and a 1:10,000 map scale (before `scalefactor`).
 pub const PX_PER_M: f64 = 600.0 / 254.0;
 
+/// Ground metres per metre of printed map (before `scalefactor`).
+pub const MAP_SCALE: f64 = 10_000.0;
+
+/// Pixels per metre of printed map, whatever `scalefactor` is: it changes the map scale, not the
+/// print resolution.
+pub const PRINT_PX_PER_M: f64 = PX_PER_M * MAP_SCALE;
+
 /// Extra pixels added to a crop canvas so float rounding/truncation never clips the overlaid image.
 pub const CROP_CANVAS_MARGIN_PX: f64 = 2.0;
 

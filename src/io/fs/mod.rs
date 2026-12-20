@@ -67,4 +67,39 @@ pub trait FileSystem: std::fmt::Debug {
         reader.limits(image::Limits::no_limits());
         reader.decode()
     }
+
+    /// Write an RGB or RGBA map in PNG format, with the resolution it prints at.
+    fn write_map_png(
+        &self,
+        path: impl AsRef<Path>,
+        image: &image::DynamicImage,
+        px_per_printed_m: f64,
+    ) -> Result<(), io::Error> {
+        let color = match image.color() {
+            image::ColorType::Rgb8 => png::ColorType::Rgb,
+            image::ColorType::Rgba8 => png::ColorType::Rgba,
+            other => {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    format!("{other:?} is not a color type of a map"),
+                ));
+            }
+        };
+        let px_per_unit = px_per_printed_m.round() as u32;
+
+        let mut encoder = png::Encoder::new(self.create(path)?, image.width(), image.height());
+        encoder.set_color(color);
+        encoder.set_depth(png::BitDepth::Eight);
+        // the default of the `image` crate, the one of the `png` crate is slower
+        encoder.set_compression(png::Compression::Fast);
+        encoder.set_pixel_dims(Some(png::PixelDimensions {
+            xppu: px_per_unit,
+            yppu: px_per_unit,
+            unit: png::Unit::Meter,
+        }));
+        let mut writer = encoder.write_header()?;
+        writer.write_image_data(image.as_bytes())?;
+        writer.finish()?;
+        Ok(())
+    }
 }
