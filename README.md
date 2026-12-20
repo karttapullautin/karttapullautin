@@ -34,7 +34,7 @@ Karttapullautin can also render zip files containing shape files downloaded from
 
 For Finns: Karttapullautin render Maastotietokanta zip files (shape files) downloaded from the download site of Maanmittauslaitos without setting a configuration file. Just leave `vectorconf` parameter empty.
 
-The png maps carry their print resolution. To print a map at right scale, you download for example IrfanView http://www.irfanview.com/ and open png map. Crop map if needed (Select area with mouse and Edit -> crop selection). Print using "Print size: Original Size srom DPI". Like this your map should end up 1:10000 scale on paper.
+The png maps carry their print resolution. To print a map at right scale, you download for example IrfanView http://www.irfanview.com/ and open png map. Crop map if needed (Select area with mouse and Edit -> crop selection). Print using "Print size: Original Size from DPI". Like this your map should end up 1:10000 scale on paper.
 
 #### Creating shape file from OSM file
 
