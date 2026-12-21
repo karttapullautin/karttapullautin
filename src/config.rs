@@ -15,6 +15,9 @@ pub struct Config {
     /// Whether to output the result as DXF.
     pub output_dxf: bool,
 
+    /// Whether to keep the intermediate contours in `merged.dxf` too.
+    pub merge_dxf_full: bool,
+
     // only one can be set at a time
     pub vegeonly: bool,
     pub cliffsonly: bool,
@@ -167,6 +170,7 @@ impl Config {
 
         let laz_parallel: bool = gs.get("parallel_laz_decompression").unwrap_or("0") == "1";
         let output_dxf: bool = gs.get("output_dxf").unwrap_or("0") == "1";
+        let merge_dxf_full: bool = gs.get("merge_dxf_full").unwrap_or("0") == "1";
 
         let pnorthlinesangle: f64 = parse_typed(gs, "northlinesangle", 0.0);
         let pnorthlineswidth: usize = parse_typed(gs, "northlineswidth", 0);
@@ -375,6 +379,7 @@ impl Config {
             batch,
             processes,
             output_dxf,
+            merge_dxf_full,
             laz_parallel,
             experimental_use_in_memory_fs,
             vegeonly,
@@ -466,7 +471,31 @@ mod test {
 
     #[test]
     fn should_load_config_template_successfully() {
-        Config::from_file(Path::new("pullauta.default.ini"))
+        let config = Config::from_file(Path::new("pullauta.default.ini"))
             .expect("Could not load and parse the default config template");
+        assert!(!config.merge_dxf_full);
+    }
+
+    #[test]
+    fn merge_dxf_full_is_on_only_when_set_to_1() {
+        let template = include_str!("../pullauta.default.ini")
+            .lines()
+            .filter(|line| !line.starts_with("merge_dxf_full"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let path = std::env::temp_dir().join(format!(
+            "pullauta_merge_dxf_full_{}.ini",
+            std::process::id()
+        ));
+        for (line, expected) in [
+            ("", false),
+            ("merge_dxf_full=0", false),
+            ("merge_dxf_full=1", true),
+        ] {
+            std::fs::write(&path, format!("{line}\n{template}\n")).unwrap();
+            let config = Config::from_file(&path);
+            std::fs::remove_file(&path).unwrap();
+            assert_eq!(config.unwrap().merge_dxf_full, expected, "{line:?}");
+        }
     }
 }

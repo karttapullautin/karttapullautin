@@ -287,8 +287,9 @@ pub fn bindxfmerge(fs: &impl FileSystem, config: &Config) -> anyhow::Result<()> 
 
             geometries.extend(geometry.iter().cloned());
 
-            // for the contours, we filter out the intermediate contours for the all_geometries
-            if *suffix == "contours" {
+            // for the contours, we filter out the intermediate contours for the all_geometries,
+            // unless merge_dxf_full is set
+            if *suffix == "contours" && !config.merge_dxf_full {
                 for geo in geometry {
                     let filtered_geo: Geometry = match geo {
                         Geometry::Points(points) => {
@@ -1124,17 +1125,85 @@ pub fn smoothjoin(
 
 #[cfg(test)]
 mod tests {
-    use super::Classification;
-    use super::decorate_depression;
-    use super::pngmergevege;
-    use super::vege_tiles;
-    use crate::config::Config;
-    use crate::io::fs::FileSystem;
+    use super::*;
+    use crate::geometry::{Bounds, Point2};
     use crate::io::fs::memory::MemoryFileSystem;
-    use crate::palette::{TRANSPARENT_WHITE_RGBA, UNDERGROWTH_RGBA, WHITE_RGB};
-    use image::{RgbImage, RgbaImage};
-    use std::io::Write;
-    use std::path::PathBuf;
+    use crate::palette::{UNDERGROWTH_RGBA, WHITE_RGB};
+
+    /// One geometry of every kind, each holding one element per class.
+    fn geometries(classes: &[Classification]) -> Vec<Geometry> {
+        let mut points = Points::new();
+        let mut lines2 = Polylines::new();
+        let mut lines3 = Polylines::new();
+        for &class in classes {
+            let x = f64::from(class as u8);
+            points.push(Point2::new(x, 1.0), class);
+            lines2.push(vec![Point2::new(x, 2.0), Point2::new(x, 3.0)], class);
+            lines3.push(
+                vec![Point3::new(x, 4.0, 12.5), Point3::new(x, 5.0, 12.5)],
+                (class, 12.5),
+            );
+        }
+        vec![points.into(), lines2.into(), lines3.into()]
+    }
+
+    #[test]
+    fn merge_dxf_full_decides_whether_merged_dxf_keeps_the_intermediate_contours() {
+        let ordinary = [
+            Classification::Contour,
+            Classification::ContourIndex,
+            Classification::Depression,
+            Classification::DepressionIndex,
+        ];
+        let intermediate = [
+            Classification::ContourIntermed,
+            Classification::ContourIndexIntermed,
+            Classification::DepressionIntermed,
+            Classification::DepressionIndexIntermed,
+        ];
+        let all = [ordinary, intermediate].concat();
+        // holds an intermediate class too, since only the contours suffix is ever filtered
+        let basemap = [
+            Classification::ContourSimple,
+            Classification::ContourIntermed,
+        ];
+
+        let mut config = Config::load_or_create_default().unwrap();
+        config.batchoutfolder = "out".to_string();
+        config.output_dxf = false;
+        for (full, kept) in [(false, &ordinary[..]), (true, &all[..])] {
+            config.merge_dxf_full = full;
+            let fs = MemoryFileSystem::new();
+            fs.create_dir_all("out").unwrap();
+            for (file, classes) in [
+                ("out/tile_contours.dxf.bin", &all[..]),
+                ("out/tile_basemap.dxf.bin", &basemap[..]),
+            ] {
+                BinaryDxf::new(Bounds::new(0.0, 20.0, 0.0, 5.0), geometries(classes))
+                    .to_writer(&mut fs.create(file).unwrap())
+                    .unwrap();
+            }
+
+            bindxfmerge(&fs, &config).unwrap();
+
+            for (file, expected) in [
+                ("merged_contours.dxf.bin", geometries(&all)),
+                ("merged_basemap.dxf.bin", geometries(&basemap)),
+                (
+                    "merged.dxf.bin",
+                    [geometries(kept), geometries(&basemap)].concat(),
+                ),
+            ] {
+                let merged = BinaryDxf::from_reader(&mut fs.open(file).unwrap()).unwrap();
+                assert_eq!(
+                    format!("{:?}", merged.take_geometry()),
+                    format!("{expected:?}"),
+                    "{file} with merge_dxf_full={full}"
+                );
+            }
+        }
+    }
+
     // A closed ring approximating a circle of the given ground radius, in metres.
     fn ring(radius: f64) -> (Vec<f64>, Vec<f64>) {
         let (mut x, mut y) = (Vec::new(), Vec::new());
