@@ -6,7 +6,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use crate::config::Config;
-use crate::constants::{FIXED_POINT_SCALE, SMOOTHING_EPSILON};
+use crate::constants::{FIXED_POINT_SCALE, MAP_SCALE, SMOOTHING_EPSILON};
 use crate::geometry::{BinaryDxf, Classification, Geometry, Point3, Points, Polylines};
 use crate::io::bytes::FromToBytes;
 use crate::io::fs::FileSystem;
@@ -113,11 +113,12 @@ fn merge_png(
         )
         .expect("could not save output jpg");
 
-    im.write_to(
-        &mut fs
-            .create(format!("{outfilename}.png"))
-            .expect("could not save output png"),
-        image::ImageFormat::Png,
+    let ground_m_per_px = min_res * scale;
+    let ground_m_per_printed_m = MAP_SCALE * config.scalefactor;
+    fs.write_map_png(
+        format!("{outfilename}.png"),
+        &im.into(),
+        ground_m_per_printed_m / ground_m_per_px,
     )
     .expect("could not save output Png");
 
