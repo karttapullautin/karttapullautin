@@ -142,6 +142,25 @@ fn merge_png(
     Ok(())
 }
 
+/// Picks the tiles `pngmergevege` merges, in the order `merge_png` draws them: the opaque
+/// vegetation tiles first, then the undergrowth tiles over them, each group sorted by path.
+fn vege_tiles(paths: Vec<PathBuf>, include_undergrowth: bool) -> Vec<PathBuf> {
+    let mut vege = Vec::new();
+    let mut undergrowth = Vec::new();
+    for path in paths {
+        let filename = path.file_name().unwrap().to_str().unwrap();
+        if filename.ends_with("_vege.png") {
+            vege.push(path);
+        } else if include_undergrowth && filename.ends_with("_undergrowth.png") {
+            undergrowth.push(path);
+        }
+    }
+    vege.sort();
+    undergrowth.sort();
+    vege.append(&mut undergrowth);
+    vege
+}
+
 pub fn pngmergevege(
     fs: &impl FileSystem,
     config: &Config,
@@ -150,15 +169,7 @@ pub fn pngmergevege(
 ) -> Result<(), Box<dyn Error>> {
     let batchoutfolder = &config.batchoutfolder;
 
-    let mut png_files: Vec<PathBuf> = Vec::new();
-    for path in fs.list(batchoutfolder).unwrap() {
-        let filename = path.file_name().unwrap().to_str().unwrap();
-        if filename.ends_with("_vege.png")
-            || (include_undergrowth && filename.ends_with("_undergrowth.png"))
-        {
-            png_files.push(path);
-        }
-    }
+    let png_files = vege_tiles(fs.list(batchoutfolder).unwrap(), include_undergrowth);
     if png_files.is_empty() {
         info!("No _vege.png files found in output directory");
         return Ok(());
@@ -1114,6 +1125,15 @@ pub fn smoothjoin(
 mod tests {
     use super::Classification;
     use super::decorate_depression;
+    use super::pngmergevege;
+    use super::vege_tiles;
+    use crate::config::Config;
+    use crate::io::fs::FileSystem;
+    use crate::io::fs::memory::MemoryFileSystem;
+    use crate::palette::{TRANSPARENT_WHITE_RGBA, UNDERGROWTH_RGBA, WHITE_RGB};
+    use image::{RgbImage, RgbaImage};
+    use std::io::Write;
+    use std::path::PathBuf;
     // A closed ring approximating a circle of the given ground radius, in metres.
     fn ring(radius: f64) -> (Vec<f64>, Vec<f64>) {
         let (mut x, mut y) = (Vec::new(), Vec::new());
@@ -1209,5 +1229,129 @@ mod tests {
         // The crescent is 10 m wide, so a 6 m tick placed well has room to spare; the
         // failure this guards is a tick laid along or across the ring itself.
         assert!(super::distance_to_ring(&x, &y, tick[1].x, tick[1].y) > 0.5);
+    }
+
+    /// Writes a world file with 1 m pixels and the given top-left corner, as the batch mode does.
+    fn write_world_file(fs: &MemoryFileSystem, path: &str, x: f64, y: f64) {
+        let world_file = format!("1.0\r\n0.0\r\n0.0\r\n-1.0\r\n{x}\r\n{y}\r\n");
+        fs.create(path)
+            .unwrap()
+            .write_all(world_file.as_bytes())
+            .unwrap();
+    }
+
+    #[test]
+    fn undergrowth_is_merged_over_the_vegetation() {
+        // Each tile overlaps its neighbours, and the folder lists its files in an order of its
+        // own: whatever that order, every undergrowth tile must end up over every vegetation tile.
+        const TILES: u32 = 16;
+        const SIZE: u32 = 24;
+        const STEP: u32 = 8;
+        let fs = MemoryFileSystem::new();
+        let mut config = Config::load_or_create_default().unwrap();
+        config.batchoutfolder = "merge-test".to_string();
+        fs.create_dir_all(&config.batchoutfolder).unwrap();
+        let vege = RgbImage::from_pixel(SIZE, SIZE, WHITE_RGB);
+        let undergrowth = RgbaImage::from_fn(SIZE, SIZE, |x, y| {
+            if (x + y).is_multiple_of(4) {
+                UNDERGROWTH_RGBA
+            } else {
+                TRANSPARENT_WHITE_RGBA
+            }
+        });
+        for i in 0..TILES {
+            let tile = format!("{}/tile_{i}", config.batchoutfolder);
+            let x = 1000.0 + f64::from(i * STEP);
+            let y = 2000.0 - f64::from(i * STEP);
+            vege.write_to(
+                &mut fs.create(format!("{tile}_vege.png")).unwrap(),
+                image::ImageFormat::Png,
+            )
+            .unwrap();
+            write_world_file(&fs, &format!("{tile}_vege.pgw"), x, y);
+            undergrowth
+                .write_to(
+                    &mut fs.create(format!("{tile}_undergrowth.png")).unwrap(),
+                    image::ImageFormat::Png,
+                )
+                .unwrap();
+            write_world_file(&fs, &format!("{tile}_undergrowth.pgw"), x, y);
+        }
+
+        pngmergevege(&fs, &config, 1.0, true).unwrap();
+
+        let merged = fs
+            .read_image_png("merged_vege_undergrowth.png")
+            .unwrap()
+            .to_rgba8();
+        for i in 0..TILES {
+            let offset = i * STEP;
+            for (x, y, pixel) in undergrowth.enumerate_pixels() {
+                let merged_pixel = merged.get_pixel(offset + x, offset + y);
+                assert_eq!(
+                    merged_pixel.0[3], 255,
+                    "tile {i}: no vegetation at ({x}, {y})"
+                );
+                if pixel.0[3] != 0 {
+                    assert_eq!(
+                        merged_pixel, pixel,
+                        "tile {i}: undergrowth hidden at ({x}, {y})"
+                    );
+                }
+            }
+        }
+
+        pngmergevege(&fs, &config, 1.0, false).unwrap();
+
+        let merged_vege = fs.read_image_png("merged_vege.png").unwrap().to_rgba8();
+        assert!(
+            merged_vege.pixels().all(|p| *p != UNDERGROWTH_RGBA),
+            "merged_vege.png holds undergrowth"
+        );
+    }
+
+    /// Every ordering of `items`.
+    fn permutations(items: &[PathBuf]) -> Vec<Vec<PathBuf>> {
+        if items.is_empty() {
+            return vec![Vec::new()];
+        }
+        let mut all = Vec::new();
+        for (i, first) in items.iter().enumerate() {
+            let mut rest = items.to_vec();
+            rest.remove(i);
+            for mut order in permutations(&rest) {
+                order.insert(0, first.clone());
+                all.push(order);
+            }
+        }
+        all
+    }
+
+    fn paths(names: &[&str]) -> Vec<PathBuf> {
+        names.iter().map(PathBuf::from).collect()
+    }
+
+    #[test]
+    fn vege_tiles_put_the_undergrowth_last_in_any_listing_order() {
+        let listing = paths(&[
+            "b_vege.png",
+            "a_undergrowth.png",
+            "b_undergrowth.png",
+            "a_vege.png",
+            "a_vege.pgw",
+            "a_vege_bit.png",
+            "a_undergrowth_bit.png",
+        ]);
+        let with_undergrowth = paths(&[
+            "a_vege.png",
+            "b_vege.png",
+            "a_undergrowth.png",
+            "b_undergrowth.png",
+        ]);
+        let without_undergrowth = paths(&["a_vege.png", "b_vege.png"]);
+        for order in permutations(&listing) {
+            assert_eq!(vege_tiles(order.clone(), true), with_undergrowth);
+            assert_eq!(vege_tiles(order, false), without_undergrowth);
+        }
     }
 }
