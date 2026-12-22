@@ -278,6 +278,8 @@ fn every_command_has_help() {
                 let help = help(&dir, args);
                 let name = usage(&help).split_whitespace().next();
                 assert_eq!(name, Some(command), "{args:?}: {help}");
+                // the usage, the summary and the details
+                assert!(help.trim_end().lines().count() > 2, "{args:?}: {help}");
             }
         }
     }
@@ -324,11 +326,17 @@ fn help_does_not_read_the_config() {
 }
 
 #[test]
-fn help_on_a_command_of_the_perl_version_says_it_is_not_implemented() {
+fn a_command_of_the_perl_version_and_its_help_say_it_is_not_implemented() {
     let dir = WorkDir::new("not_implemented");
     for command in NOT_IMPLEMENTED {
         let help = help(&dir, &[command, "--help"]);
         assert!(help.contains("Not implemented"), "{command}: {help}");
+    }
+    for command in NOT_IMPLEMENTED {
+        let output = dir.run(&[command]);
+        assert!(output.status.success(), "{command}: {}", stderr(&output));
+        let stderr = stderr(&output);
+        assert!(stderr.contains("Not implemented"), "{command}: {stderr}");
     }
 }
 
@@ -343,6 +351,10 @@ fn missing_arguments_are_answered_with_the_usage_of_the_help() {
         assert!(output.status.success(), "{command}: {}", stderr(&output));
         let stderr = stderr(&output);
         assert!(stderr.contains(usage(&help)), "{command}: {stderr}");
+        if command == "vectortiles" {
+            let last_line = help.lines().last().unwrap();
+            assert!(stderr.contains(last_line), "{stderr}");
+        }
         fs::remove_file(dir.0.join("pullauta.ini")).unwrap();
         fs::remove_dir(dir.0.join("temp")).unwrap();
     }
