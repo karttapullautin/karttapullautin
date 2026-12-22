@@ -82,7 +82,7 @@ const COMMANDS: &[Command] = &[
         usage: "makevege",
         summary: "Makes the vegetation again, with the vegetation settings of the config file",
         details: "Reads xyz2.hmap and xyztemp.xyz.bin in the temp folder and writes the vegetation, undergrowth and water images\n\
-                  there. Run pullauta without a command to render the maps with them.",
+                  there, with vegetation.pgw and undergrowth.pgw. Run pullauta without a command to render the maps with them.",
     },
     Command {
         usage: "merge [scale]",
@@ -141,7 +141,8 @@ const COMMANDS: &[Command] = &[
         summary: "Renders one map from the temp folder",
         details: "Draws the north lines at the angle in degrees and with the width in pixels (0 = no lines), not as the config\n\
                   file tells. Writes pullautus_depr.png and pullautus_depr.pgw to the working directory and, with formline=2,\n\
-                  formlines.dxf.bin to the temp folder; with nodepressions it writes only pullautus.png and pullautus.pgw.",
+                  formlines.dxf.bin to the temp folder (with output_dxf=1 also formlines.dxf); with nodepressions it writes only\n\
+                  pullautus.png and pullautus.pgw.",
     },
     Command {
         usage: "smoothjoin",
