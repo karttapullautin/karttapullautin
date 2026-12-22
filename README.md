@@ -22,6 +22,11 @@ You can run the `pullauta` executable with the path to your file as argument:
 > ```
 > Other log level available is `warn`, in which no info of current run will be displayed, `error`, which will only show errors, and `trace` which will output a lot of log messages about small details during the processing.
 
+To see the general usage and the list of commands, use `--help` (or `-h`). After a command it prints the arguments of that command and what it does:
+
+    ./pullauta --help
+    ./pullauta pngmerge --help
+
 As output Karttapullautin writes two 600 dpi png map images. One with and one without depressions. It also writes contours and cliffs as dxf files to temp folder to be post processed, for example using Open Orienteering Mapper or OCAD.
 
 You can re-render png map files (like with changed north line settings) by running the binary without arguments.  
