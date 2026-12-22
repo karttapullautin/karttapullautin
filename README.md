@@ -73,6 +73,12 @@ There is also a configuration option `output_dxf` which when set to `1` will out
 
 For Ini file configuration explanation, see ini file comments.
 
+To use another file instead of `pullauta.ini`, give it with the `--config` option. It works with every command, for a single file and for batch processing:
+
+    ./pullauta --config forest.ini L3323H3.laz
+
+The file must exist, and `pullauta.ini` is then neither created nor read. Relative paths in the file, like those of `lazfolder` and `vectorconf`, are relative to the directory you run `pullauta` in, not to the directory of the file.
+
 ### Re-processing steps again
 
 When the process is done and you find there is too much green or too small cliffs, you can make parts of the process again with different parameters without having to do it all again. To re-generate only vegetation type from command line:

@@ -13,6 +13,29 @@ use std::sync::Arc;
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
+/// Takes `--config <file>` or `--config=<file>` out of the arguments, wherever it is.
+fn take_config_option(args: &mut Vec<String>) -> Result<Option<String>, &'static str> {
+    let mut config_file = None;
+    while let Some(i) = args
+        .iter()
+        .position(|a| a == "--config" || a.starts_with("--config="))
+    {
+        let option = args.remove(i);
+        let file = match option.strip_prefix("--config=") {
+            Some(file) => file.to_string(),
+            None if i < args.len() => args.remove(i),
+            None => String::new(),
+        };
+        if file.is_empty() {
+            return Err("--config needs a file");
+        }
+        if config_file.replace(file).is_some() {
+            return Err("--config can be given only once");
+        }
+    }
+    Ok(config_file)
+}
+
 fn main() {
     // setup and configure logging, default to INFO when RUST_LOG is not set
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info"))
@@ -35,14 +58,16 @@ fn main() {
 
     let mut thread: String = String::new();
 
-    let config =
-        Arc::new(Config::load_or_create_default().expect("Could not open or create config file"));
-
     let fs = pullauta::io::fs::local::LocalFileSystem;
 
     let mut args: Vec<String> = env::args().collect();
 
     args.remove(0); // program name
+
+    let config_file = take_config_option(&mut args).unwrap_or_else(|e| {
+        eprintln!("{e}");
+        std::process::exit(2)
+    });
 
     if !args.is_empty() && args[0].trim().parse::<usize>().is_ok() {
         thread = args.remove(0);
@@ -53,6 +78,15 @@ fn main() {
     } else {
         String::new()
     };
+
+    let config = match config_file {
+        Some(file) => Config::from_file(Path::new(&file)).unwrap_or_else(|e| {
+            eprintln!("--config {file}: {e}");
+            std::process::exit(2)
+        }),
+        None => Config::load_or_create_default().expect("Could not open or create config file"),
+    };
+    let config = Arc::new(config);
 
     let command_lowercase = command.to_lowercase();
 
