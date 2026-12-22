@@ -93,7 +93,7 @@ When the process is done and you find there is too much green or too small cliff
 
 To make cliffs again:
 
-    ./pullauta makecliffs xyztemp.xyz 1.0 1.15
+    ./pullauta makecliffs
     ./pullauta
 
 ### Vectors
@@ -102,11 +102,11 @@ In additon to the png raster map imges, Karttapullautin makes also vector contou
 
 - `out2.dxf`: final contours with 2.5 m interval
 - `dotknolls.dxf`: dot knolls and small U -depressions. Some are not rendered to png files for legibility reasons.
-- `c1g.dxf`: small cliffs
-- `c2g.dxf`: big cliffs
+- `c2g.dxf`: small cliffs
+- `c3g.dxf`: big cliffs
 - `vegetation.png + vegetation.pgw`: generalized green/yellow as raster, same as at the background of final map png files.
 
-For importing Maastotietokanta, try reading shape filed directly to your mapping app. Note that the `dxf` files need to be converted from the internal `.bin.dxf` format using the command `bin2dxf` as mentioned above.
+For importing Maastotietokanta, try reading shape filed directly to your mapping app. Note that the `dxf` files need to be converted from the internal `.dxf.bin` format using the command `bin2dxf` as mentioned above.
 
 ### Batch processing
 
