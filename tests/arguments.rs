@@ -158,6 +158,10 @@ fn maps_written(in_memory_fs: &str, args: &[&str]) -> [bool; 2] {
 fn norender_skips_the_maps() {
     assert_eq!(maps_written("0", &["tile.las"]), [true, true]);
     assert_eq!(maps_written("0", &["tile.las", "norender"]), [false, false]);
+    assert_eq!(
+        maps_written("0", &["tile.las", "x", "norender"]),
+        [true, true]
+    );
 }
 
 #[test]
