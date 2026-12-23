@@ -323,7 +323,7 @@ fn main() {
             || dxffileout.extension().is_some_and(|e| e == "dxf")
         {
             info!(
-                "The polylinedxfcrop command no longer takes raw DXF files as input and output. Please provide paths to `.bin.dxf` files instead."
+                "The polylinedxfcrop command no longer takes raw DXF files as input and output. Please provide paths to `.dxf.bin` files instead."
             );
             return;
         }
@@ -349,11 +349,11 @@ fn main() {
         let miny = args[3].parse::<f64>().unwrap();
         let maxx = args[4].parse::<f64>().unwrap();
         let maxy = args[5].parse::<f64>().unwrap();
-        if dxffilein.extension().is_some_and(|e| e == ".dxf")
-            || dxffileout.extension().is_some_and(|e| e == ".dxf")
+        if dxffilein.extension().is_some_and(|e| e == "dxf")
+            || dxffileout.extension().is_some_and(|e| e == "dxf")
         {
             info!(
-                "The pointdxfcrop command no longer takes raw DXF files as input and output. Please provide paths to `.bin.dxf` files instead."
+                "The pointdxfcrop command no longer takes raw DXF files as input and output. Please provide paths to `.dxf.bin` files instead."
             );
             return;
         }
