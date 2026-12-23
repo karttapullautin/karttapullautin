@@ -491,10 +491,7 @@ fn main() {
         || command_lowercase.ends_with(".xyz")
         || command_lowercase.ends_with(".xyz.bin")
     {
-        let mut norender: bool = false;
-        if args.len() > 1 {
-            norender = args[1].clone() == "norender";
-        }
+        let norender = args.first().is_some_and(|arg| arg == "norender");
 
         if config.experimental_use_in_memory_fs {
             let fs = pullauta::io::fs::memory::MemoryFileSystem::new();
