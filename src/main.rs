@@ -323,7 +323,7 @@ fn main() {
             || dxffileout.extension().is_some_and(|e| e == "dxf")
         {
             info!(
-                "The polylinedxfcrop command no longer takes raw DXF files as input and output. Please provide paths to `.bin.dxf` files instead."
+                "The polylinedxfcrop command no longer takes raw DXF files as input and output. Please provide paths to `.dxf.bin` files instead."
             );
             return;
         }
@@ -349,11 +349,11 @@ fn main() {
         let miny = args[3].parse::<f64>().unwrap();
         let maxx = args[4].parse::<f64>().unwrap();
         let maxy = args[5].parse::<f64>().unwrap();
-        if dxffilein.extension().is_some_and(|e| e == ".dxf")
-            || dxffileout.extension().is_some_and(|e| e == ".dxf")
+        if dxffilein.extension().is_some_and(|e| e == "dxf")
+            || dxffileout.extension().is_some_and(|e| e == "dxf")
         {
             info!(
-                "The pointdxfcrop command no longer takes raw DXF files as input and output. Please provide paths to `.bin.dxf` files instead."
+                "The pointdxfcrop command no longer takes raw DXF files as input and output. Please provide paths to `.dxf.bin` files instead."
             );
             return;
         }
@@ -491,10 +491,7 @@ fn main() {
         || command_lowercase.ends_with(".xyz")
         || command_lowercase.ends_with(".xyz.bin")
     {
-        let mut norender: bool = false;
-        if args.len() > 1 {
-            norender = args[1].clone() == "norender";
-        }
+        let norender = args.first().is_some_and(|arg| arg == "norender");
 
         if config.experimental_use_in_memory_fs {
             let fs = pullauta::io::fs::memory::MemoryFileSystem::new();
