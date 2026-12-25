@@ -497,8 +497,14 @@ fn main() {
             let fs = pullauta::io::fs::memory::MemoryFileSystem::new();
 
             debug!("Copying input file into memory fs: {command}");
-            // copy the input file into the memory file system
-            fs.load_from_disk(Path::new(&command), Path::new("input.laz"))
+            // copy the input file into the memory file system, keeping the extension because
+            // `process_tile` chooses the reader by it
+            let input_file = ["las", "laz", "xyz", "xyz.bin"]
+                .iter()
+                .find(|extension| command_lowercase.ends_with(&format!(".{extension}")))
+                .map(|extension| PathBuf::from(format!("input.{extension}")))
+                .expect("The input file should have a known extension");
+            fs.load_from_disk(Path::new(&command), &input_file)
                 .expect("Could not copy input file into memory fs");
 
             debug!("Done");
@@ -508,7 +514,7 @@ fn main() {
                 &config,
                 &thread,
                 &tmpfolder,
-                Path::new("input.laz"),
+                &input_file,
                 norender,
             )
             .unwrap();
