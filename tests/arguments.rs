@@ -50,6 +50,17 @@ impl WorkDir {
         writer.close().unwrap();
     }
 
+    /// Writes the same tile as [`WorkDir::write_tile`] as text.
+    fn write_xyz_tile(&self, name: &str) {
+        let mut lines = String::new();
+        for x in 0..=30 {
+            for y in 0..=30 {
+                lines += &format!("{x}.0 {y}.0 1.0 2 1 1\n");
+            }
+        }
+        fs::write(self.0.join(name), lines).unwrap();
+    }
+
     fn run(&self, args: &[&str]) -> Output {
         Command::new(env!("CARGO_BIN_EXE_pullauta"))
             .args(args)
@@ -139,14 +150,19 @@ fn pointdxfcrop_crops_a_dxf_bin_file() {
     assert_eq!(points, [(Point2::new(5.0, 5.0), Classification::Dotknoll)]);
 }
 
-/// Processes a tile and tells whether `pullautus.png` and `pullautus_depr.png` were written.
-fn maps_written(in_memory_fs: &str, args: &[&str]) -> [bool; 2] {
-    let dir = WorkDir::new(&format!("maps_{in_memory_fs}_{}", args.len()));
-    dir.write_tile("tile.las");
+/// Writes the config with the in-memory file system on or off.
+fn write_config(dir: &WorkDir, in_memory_fs: &str) {
     let setting = format!("experimental_use_in_memory_fs={in_memory_fs}");
     let config = DEFAULT_CONFIG.replace("experimental_use_in_memory_fs=0", &setting);
     assert!(config.contains(&setting));
     fs::write(dir.0.join("pullauta.ini"), config).unwrap();
+}
+
+/// Processes a tile and tells whether `pullautus.png` and `pullautus_depr.png` were written.
+fn maps_written(in_memory_fs: &str, args: &[&str]) -> [bool; 2] {
+    let dir = WorkDir::new(&format!("maps_{in_memory_fs}_{}", args.len()));
+    dir.write_tile("tile.las");
+    write_config(&dir, in_memory_fs);
 
     let output = dir.run(args);
 
@@ -168,4 +184,33 @@ fn norender_skips_the_maps() {
 fn norender_skips_the_maps_with_the_in_memory_fs() {
     assert_eq!(maps_written("1", &["tile.las"]), [true, true]);
     assert_eq!(maps_written("1", &["tile.las", "norender"]), [false, false]);
+}
+
+#[test]
+fn xyz_files_give_the_same_maps_with_the_in_memory_fs() {
+    let maps = ["pullautus.png", "pullautus_depr.png"];
+
+    let dir = WorkDir::new("xyz");
+    dir.write_xyz_tile("tile.xyz");
+    write_config(&dir, "0");
+    let output = dir.run(&["tile.xyz"]);
+    assert!(output.status.success(), "{}", stderr(&output));
+    let expected = maps.map(|name| fs::read(dir.0.join(name)).unwrap());
+    let points = fs::read(dir.0.join("temp/xyztemp.xyz.bin")).unwrap();
+
+    for name in ["tile.xyz", "tile.xyz.bin"] {
+        let dir = WorkDir::new(&format!("in_memory_{name}"));
+        if name == "tile.xyz" {
+            dir.write_xyz_tile(name);
+        } else {
+            fs::write(dir.0.join(name), &points).unwrap();
+        }
+        write_config(&dir, "1");
+
+        let output = dir.run(&[name]);
+
+        assert!(output.status.success(), "{name}: {}", stderr(&output));
+        let written = maps.map(|name| fs::read(dir.0.join(name)).unwrap());
+        assert!(written == expected, "{name} gives other maps");
+    }
 }
