@@ -9,9 +9,34 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+mod help;
+
 #[cfg(not(target_family = "wasm"))]
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
+/// Takes `--config <file>` or `--config=<file>` out of the arguments, wherever it is.
+fn take_config_option(args: &mut Vec<String>) -> Result<Option<String>, &'static str> {
+    let mut config_file = None;
+    while let Some(i) = args
+        .iter()
+        .position(|a| a == "--config" || a.starts_with("--config="))
+    {
+        let option = args.remove(i);
+        let file = match option.strip_prefix("--config=") {
+            Some(file) => file.to_string(),
+            None if i < args.len() => args.remove(i),
+            None => String::new(),
+        };
+        if file.is_empty() {
+            return Err("--config needs a file");
+        }
+        if config_file.replace(file).is_some() {
+            return Err("--config can be given only once");
+        }
+    }
+    Ok(config_file)
+}
 
 fn main() {
     // setup and configure logging, default to INFO when RUST_LOG is not set
@@ -35,14 +60,14 @@ fn main() {
 
     let mut thread: String = String::new();
 
-    let config =
-        Arc::new(Config::load_or_create_default().expect("Could not open or create config file"));
-
     let fs = pullauta::io::fs::local::LocalFileSystem;
 
     let mut args: Vec<String> = env::args().collect();
 
     args.remove(0); // program name
+
+    let wants_help = args.iter().any(|a| a == "--help" || a == "-h");
+    let config_file = take_config_option(&mut args);
 
     if !args.is_empty() && args[0].trim().parse::<usize>().is_ok() {
         thread = args.remove(0);
@@ -53,6 +78,25 @@ fn main() {
     } else {
         String::new()
     };
+
+    // before anything is read or created
+    if wants_help {
+        println!("{}", help::text(&command));
+        return;
+    }
+
+    let config_file = config_file.unwrap_or_else(|e| {
+        eprintln!("{e}");
+        std::process::exit(2)
+    });
+    let config = match config_file {
+        Some(file) => Config::from_file(Path::new(&file)).unwrap_or_else(|e| {
+            eprintln!("--config {file}: {e}");
+            std::process::exit(2)
+        }),
+        None => Config::load_or_create_default().expect("Could not open or create config file"),
+    };
+    let config = Arc::new(config);
 
     let command_lowercase = command.to_lowercase();
 
@@ -96,54 +140,14 @@ fn main() {
         return;
     }
 
-    if command == "cliffgeneralize" {
-        info!("Not implemented in this version, use the perl version");
-        return;
-    }
-
-    if command == "ground" {
-        info!("Not implemented in this version, use the perl version");
-        return;
-    }
-
-    if command == "ground2" {
-        info!("Not implemented in this version, use the perl version");
-        return;
-    }
-
-    if command == "groundfix" {
-        info!("Not implemented in this version, use the perl version");
-        return;
-    }
-
-    if command == "profile" {
-        info!("Not implemented in this version, use the perl version");
-        return;
-    }
-
-    if command == "makecliffsold" {
-        info!("Not implemented in this version, use the perl version");
-        return;
-    }
-
-    if command == "makeheight" {
-        info!("Not implemented in this version, use the perl version");
-        return;
-    }
-
-    if command == "xyzfixer" {
-        info!("Not implemented in this version, use the perl version");
-        return;
-    }
-
-    if command == "vege" {
-        info!("Not implemented in this version, use the perl version");
+    if help::NOT_IMPLEMENTED.contains(&command.as_str()) {
+        info!("{}", help::NOT_IMPLEMENTED_MESSAGE);
         return;
     }
 
     if command == "internal2xyz" {
         if args.len() < 2 {
-            info!("USAGE: internal2xyz [input file] [output file]");
+            info!("USAGE: {}", help::INTERNAL2XYZ.usage);
             return;
         }
 
@@ -196,17 +200,8 @@ fn main() {
                 }
             }
             if positional.len() < 2 {
-                eprintln!(
-                    "USAGE: pullauta vectortiles <run folder> <output folder> [--no-tile-files] [--threads N] [--crs <name>] [--overview-zoom N|none]\n\
-                     The run folder has the pullautin runs, made with vector_output=1: one sub-folder per laser file with its temp folder, or the temp_<name>_dir folders that the batch mode saves with savetempfolders=1\n\
-                 (or the folder that has the temp folder of a single run).\n\
-                     (temp must hold the .dxf.bin files of the layers, vegetation.png, vegetation.pgw and water.txt).\n\
-                     Writes map.pmtiles and metadata.json, and the tiles as tiles/z/x/y.pbf unless --no-tile-files is given.\n\
-                     --threads N sets the threads of the vegetation polygons (default 2, 0 = all cores, 1 = one thread).\n\
-                     --crs sets the coordinate system of the runs, any projected CRS in metres: an EPSG code (3067, EPSG:25832), a UTM zone (utm33n, etrs89utm32),\n\
-                     tm35fin (default, Finland), sweref99tm (Sweden) or a PROJ string (\"+proj=utm +zone=33 +ellps=GRS80 +units=m\").\n\
-                     --overview-zoom N adds a lighter, simplified zoom N below z14 (default 13, none = only z14)."
-                );
+                let help::Command { usage, details, .. } = help::VECTORTILES;
+                eprintln!("USAGE: pullauta {usage}\n{details}");
                 return;
             }
             let options = pullauta::vectortiles::BuildOptions {
@@ -237,7 +232,7 @@ fn main() {
 
     if command == "bin2dxf" {
         if args.len() < 2 {
-            info!("USAGE: bin2dxf [.dxf.bin input file] [.dxf output file]");
+            info!("USAGE: {}", help::BIN2DXF.usage);
             return;
         }
         pullauta::io::bin2dxf(&fs, &args[0], &args[1]).unwrap();
