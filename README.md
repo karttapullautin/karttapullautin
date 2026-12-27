@@ -22,6 +22,11 @@ You can run the `pullauta` executable with the path to your file as argument:
 > ```
 > Other log level available is `warn`, in which no info of current run will be displayed, `error`, which will only show errors, and `trace` which will output a lot of log messages about small details during the processing.
 
+To see the general usage and the list of commands, use `--help` (or `-h`). After a command it prints the arguments of that command and what it does:
+
+    ./pullauta --help
+    ./pullauta pngmerge --help
+
 As output Karttapullautin writes two 600 dpi png map images. One with and one without depressions. It also writes contours and cliffs as dxf files to temp folder to be post processed, for example using Open Orienteering Mapper or OCAD.
 
 You can re-render png map files (like with changed north line settings) by running the binary without arguments.  
@@ -73,6 +78,12 @@ There is also a configuration option `output_dxf` which when set to `1` will out
 
 For Ini file configuration explanation, see ini file comments.
 
+To use another file instead of `pullauta.ini`, give it with the `--config` option. It works with every command, for a single file and for batch processing:
+
+    ./pullauta --config forest.ini L3323H3.laz
+
+The file must exist, and `pullauta.ini` is then neither created nor read. Relative paths in the file, like those of `lazfolder` and `vectorconf`, are relative to the directory you run `pullauta` in, not to the directory of the file.
+
 ### Re-processing steps again
 
 When the process is done and you find there is too much green or too small cliffs, you can make parts of the process again with different parameters without having to do it all again. To re-generate only vegetation type from command line:
@@ -82,7 +93,7 @@ When the process is done and you find there is too much green or too small cliff
 
 To make cliffs again:
 
-    ./pullauta makecliffs xyztemp.xyz 1.0 1.15
+    ./pullauta makecliffs
     ./pullauta
 
 ### Vectors
@@ -91,11 +102,11 @@ In additon to the png raster map imges, Karttapullautin makes also vector contou
 
 - `out2.dxf`: final contours with 2.5 m interval
 - `dotknolls.dxf`: dot knolls and small U -depressions. Some are not rendered to png files for legibility reasons.
-- `c1g.dxf`: small cliffs
-- `c2g.dxf`: big cliffs
+- `c2g.dxf`: small cliffs
+- `c3g.dxf`: big cliffs
 - `vegetation.png + vegetation.pgw`: generalized green/yellow as raster, same as at the background of final map png files.
 
-For importing Maastotietokanta, try reading shape filed directly to your mapping app. Note that the `dxf` files need to be converted from the internal `.bin.dxf` format using the command `bin2dxf` as mentioned above.
+For importing Maastotietokanta, try reading shape filed directly to your mapping app. Note that the `dxf` files need to be converted from the internal `.dxf.bin` format using the command `bin2dxf` as mentioned above.
 
 ### Batch processing
 

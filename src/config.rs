@@ -138,7 +138,7 @@ impl Config {
         Self::from_file(path)
     }
 
-    fn from_file(path: &Path) -> Result<Self, Box<dyn std::error::Error>> {
+    pub fn from_file(path: &Path) -> Result<Self, Box<dyn std::error::Error>> {
         let conf = Ini::load_from_file(path)?;
 
         let gs = conf.general_section();
