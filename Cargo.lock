@@ -1532,7 +1532,7 @@ dependencies = [
 
 [[package]]
 name = "pullauta"
-version = "2.16.1"
+version = "2.17.0"
 dependencies = [
  "anyhow",
  "bincode-next",
