@@ -36,6 +36,7 @@ imageproc = { version = "0.27", default-features = false, features = [
 ] }
 
 las = { version = "0.11", features = ["laz", "laz-parallel"] }
+laz = "0.14"
 rand = "0.10"
 rust-ini = "0.21"
 rustc-hash = "2.0"

@@ -131,11 +131,6 @@ pub fn launch_threads<F: FileSystem + Send + Clone + 'static>(
 
     let mut writers: HashMap<InputFileIndex, XyzInternalWriter<_>> = HashMap::default();
 
-    let options = las::ReaderOptions::default().with_laz_parallelism(if config.laz_parallel {
-        las::LazParallelism::Yes
-    } else {
-        las::LazParallelism::No
-    });
     log::debug!("Using LAZ parallelism: {:?}", config.laz_parallel);
 
     // prepare buffers needed for extraction of LAZ files based on the planned operations
@@ -156,11 +151,8 @@ pub fn launch_threads<F: FileSystem + Send + Clone + 'static>(
 
                     let laz_p = plan.get_input_file(from);
 
-                    let mut reader = Reader::with_options(
-                        fs.open(&laz_p.path).expect("Could not open file"),
-                        options,
-                    )
-                    .expect("Could not create reader");
+                    let mut reader = open_las_reader(&fs, &laz_p.path, config.laz_parallel)
+                        .expect("Could not create reader");
 
                     let mut pd = PointDataBuilder::new().for_header(reader.header()).build();
 
@@ -305,6 +297,44 @@ pub fn process_zip(
     Ok(())
 }
 
+/// Opens a LAS/LAZ file for reading, decompressing LAZ data in parallel if `laz_parallel` is set.
+///
+/// LAZ files written with LASzip's original "pointwise" compressor (compressor type 1, which
+/// predates chunking) cannot be decompressed in parallel. Such files are read sequentially.
+fn open_las_reader(
+    fs: &impl FileSystem,
+    path: &Path,
+    laz_parallel: bool,
+) -> Result<Reader, Box<dyn Error>> {
+    let with_parallelism = |parallelism| -> Result<Reader, Box<dyn Error>> {
+        let options = las::ReaderOptions::default().with_laz_parallelism(parallelism);
+        Ok(Reader::with_options(fs.open(path)?, options)?)
+    };
+
+    if !laz_parallel {
+        return with_parallelism(las::LazParallelism::No);
+    }
+    match with_parallelism(las::LazParallelism::Yes) {
+        Err(err)
+            if matches!(
+                err.downcast_ref::<las::Error>(),
+                Some(las::Error::LasZipError(
+                    laz::LasZipError::UnsupportedCompressorType(
+                        laz::laszip::CompressorType::PointWise
+                    )
+                ))
+            ) =>
+        {
+            info!(
+                "{} uses the pointwise LAZ compressor, which cannot be decompressed in parallel; reading it sequentially",
+                path.display()
+            );
+            with_parallelism(las::LazParallelism::No)
+        }
+        result => result,
+    }
+}
+
 pub fn process_tile(
     fs: &impl FileSystem,
     config: &Config,
@@ -386,14 +416,8 @@ pub fn process_tile(
         let mut rng = rand::rng();
         let randdist = rand::distr::Bernoulli::new(thinfactor).unwrap();
 
-        let options = las::ReaderOptions::default().with_laz_parallelism(if config.laz_parallel {
-            las::LazParallelism::Yes
-        } else {
-            las::LazParallelism::No
-        });
         let mut reader =
-            Reader::with_options(fs.open(input_file).expect("Could not open file"), options)
-                .expect("Could not create reader");
+            open_las_reader(fs, input_file, config.laz_parallel).expect("Could not create reader");
 
         debug!("Writing records to {:?}", target_file);
         let mut writer =
